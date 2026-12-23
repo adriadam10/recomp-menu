@@ -16,6 +16,7 @@
 #include "../menu/manifest.h"
 #include "../menu/menu.h"
 #include "../menu/words.h"
+#include "icon.h"
 
 struct SDL_Window;
 
@@ -28,7 +29,7 @@ struct App {
     std::string settings;          // the recomp's settings file, key=value
     std::string game_folder, log_folder;
     bool fullscreen = false;
-    std::function<void(SDL_Window *)> icon;  // sets the window's icon, if the program has none of its own
+    Png icon;                      // the app's, AppIcon(): the window's icon, and the mark beside the title
 
     std::function<bool()> ready;   // the game can be played
     std::function<bool()> kept;    // not ready, but it can be set up without the copy (after an update)

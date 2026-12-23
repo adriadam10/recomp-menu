@@ -18,6 +18,7 @@ int main(int argc, char **argv) {
     std::filesystem::create_directories(folder);
     rmenu::App app;
     app.look.title = "Example", app.look.subtitle = "Recompiled for PC", app.look.version = "example-recomp 1.1.0";
+    app.icon = rmenu::AppIcon();
     app.manifest = argv[1], app.settings = folder + "/settings.ini";
     app.game_folder = app.log_folder = folder;
     app.ready = [&] { return std::filesystem::exists(ready); };

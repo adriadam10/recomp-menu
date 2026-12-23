@@ -17,6 +17,16 @@ foreach(weight Regular SemiBold Bold ExtraBold)
   list(APPEND FONTS ${out})
 endforeach()
 
+# recomp_menu_icon(TARGET FILE.png): the app's icon inside the program (host/icon.h)
+set(RECOMP_MENU_EMBED ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake CACHE INTERNAL "")
+function(recomp_menu_icon target png)
+  get_filename_component(png ${png} ABSOLUTE)
+  set(out ${CMAKE_CURRENT_BINARY_DIR}/${target}_app_icon.cpp)
+  add_custom_command(OUTPUT ${out} DEPENDS ${png} ${RECOMP_MENU_EMBED} VERBATIM
+    COMMAND ${CMAKE_COMMAND} -DFILE=${png} -DNAME=recomp_menu_app_icon -DOUT=${out} -P ${RECOMP_MENU_EMBED})
+  target_sources(${target} PRIVATE ${out})
+endfunction()
+
 file(GLOB KIT CONFIGURE_DEPENDS kit/*.cpp)
 file(GLOB MENU CONFIGURE_DEPENDS menu/*.cpp)
 set(IMGUI third_party/imgui/imgui.cpp third_party/imgui/imgui_draw.cpp third_party/imgui/imgui_tables.cpp third_party/imgui/imgui_widgets.cpp)

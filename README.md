@@ -24,13 +24,14 @@ Pin it as a submodule and link with it:
 ```cmake
 add_subdirectory(third_party/recomp-menu)
 target_link_libraries(my-recomp PRIVATE recomp-menu)
+recomp_menu_icon(my-recomp packaging/icon.png)   # the app's icon: the launcher shows this file, not a drawing like it
 ```
 
 The launcher is one call, before the game's own window ([host/launcher.h](host/launcher.h)):
 
 ```cpp
 rmenu::App app;
-app.look.title = "My Game";
+app.look.title = "My Game", app.icon = rmenu::AppIcon();
 app.manifest = "recomplauncher.json", app.settings = data + "/settings.ini";
 app.ready = [&] { return std::filesystem::exists(data + "/ready"); };
 app.prepare = [&](const std::string &copy, bool again) { return std::vector<std::string>{"my-setup", copy}; };

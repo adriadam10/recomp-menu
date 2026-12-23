@@ -38,6 +38,7 @@ class Launcher {
         setup_.reset();
         host_.reset();
         script_.reset();
+        icon_.reset();
         SDL_DestroyRenderer(renderer_);
         SDL_DestroyWindow(window_);
         return *leave_;
@@ -61,7 +62,9 @@ class Launcher {
         if (!renderer_) return false;
         SDL_SetWindowMinimumSize(window_, 640, 400);
         SDL_SetRenderVSync(renderer_, 1);
-        if (app_.icon) app_.icon(window_);
+        SetWindowIcon(window_, app_.icon);
+        icon_.emplace(renderer_, app_.icon);
+        if (app_.icon.data) menu_.look.mark = [this](kit::Ui &ui, float x, float y, float size) { icon_->Draw(ui, x, y, size); };
         script_.emplace();
         host_.emplace(window_, renderer_, MakeTheme(app_.look.colours));
         return true;
@@ -237,6 +240,7 @@ class Launcher {
     Ini ini_;
     Manifest manifest_;
     std::optional<Script> script_;
+    std::optional<Icon> icon_;
     std::optional<Browser> browser_;
     SDL_Window *window_ = nullptr;
     SDL_Renderer *renderer_ = nullptr;
