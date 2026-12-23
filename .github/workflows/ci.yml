@@ -42,7 +42,7 @@ jobs:
           ninja -C /tmp/sdl/build install
       - run: cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="$PWD/sdl"
       - run: ninja -C build
-      - run: ctest --test-dir build --output-on-failure
+      - run: ctest --test-dir build -j4 --output-on-failure
 
   windows:
     runs-on: windows-latest
@@ -58,4 +58,4 @@ jobs:
           pacboy: clang:p cmake:p ninja:p sdl3:p
       - run: cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++
       - run: ninja -C build
-      - run: ctest --test-dir build --output-on-failure
+      - run: ctest --test-dir build -j4 --output-on-failure

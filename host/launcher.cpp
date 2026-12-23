@@ -10,34 +10,18 @@
 #include "../menu/settings_page.h"
 #include "browse.h"
 #include "host.h"
+#include "script.h"
 #include "setup.h"
 
 namespace rmenu {
 namespace {
-
-struct Step {
-    long frame;
-    std::string what;
-};
-
-std::vector<Step> ReadScript() {
-    std::vector<Step> out;
-    const char *s = SDL_getenv("RECOMP_MENU_SCRIPT");
-    for (std::string rest = s ? s : ""; !rest.empty();) {
-        const size_t comma = rest.find(',');
-        const std::string one = rest.substr(0, comma);
-        rest = comma == std::string::npos ? "" : rest.substr(comma + 1);
-        if (const size_t colon = one.find(':'); colon != std::string::npos) out.push_back({std::atol(one.c_str()), one.substr(colon + 1)});
-    }
-    return out;
-}
 
 std::mutex g_answer_lock;
 std::optional<std::string> g_answer;  // the file dialog's: the file, "" if none was chosen, "?" if it could not open
 
 class Launcher {
   public:
-    explicit Launcher(App &app) : app_(app), menu_(app.look, Menu::Mode::Home), ini_(app.settings), script_(ReadScript()) {
+    explicit Launcher(App &app) : app_(app), menu_(app.look, Menu::Mode::Home), ini_(app.settings) {
         std::string error;
         if (!LoadManifest(app.manifest, &manifest_, &error)) SDL_Log("menu: %s", error.c_str());
         std::vector<std::string> extensions;
@@ -53,6 +37,7 @@ class Launcher {
         while (!leave_) Frame();
         setup_.reset();
         host_.reset();
+        script_.reset();
         SDL_DestroyRenderer(renderer_);
         SDL_DestroyWindow(window_);
         return *leave_;
@@ -77,6 +62,7 @@ class Launcher {
         SDL_SetWindowMinimumSize(window_, 640, 400);
         SDL_SetRenderVSync(renderer_, 1);
         if (app_.icon) app_.icon(window_);
+        script_.emplace();
         host_.emplace(window_, renderer_, MakeTheme(app_.look.colours));
         return true;
     }
@@ -84,8 +70,7 @@ class Launcher {
     void Frame() {
         const Uint64 start = SDL_GetTicksNS();
         frame_++;
-        for (const Step &s : script_)
-            if (s.frame == frame_) Play(s.what);
+        for (const std::string &what : script_->Frame(window_)) Play(what);
         for (SDL_Event e; SDL_PollEvent(&e);) {
             if (e.type == SDL_EVENT_QUIT) leave_ = Leave::Quit;
             else if (e.type == SDL_EVENT_DROP_FILE && e.drop.data && !setup_) Begin(e.drop.data);
@@ -115,13 +100,7 @@ class Launcher {
     }
 
     void Play(const std::string &what) {
-        SDL_Event e{};
-        if (what.starts_with("KEY_")) {
-            e.type = SDL_EVENT_KEY_DOWN, e.key.down = true, e.key.scancode = SDL_GetScancodeFromName(what.c_str() + 4);
-            SDL_PushEvent(&e);
-            e.type = SDL_EVENT_KEY_UP, e.key.down = false;
-            SDL_PushEvent(&e);
-        } else if (what.starts_with("DROP_") && !setup_) {
+        if (what.starts_with("DROP_") && !setup_) {
             Begin(what.substr(5));
         } else if (what.starts_with("SHOT_")) {
             shot_ = what.substr(5);
@@ -257,7 +236,7 @@ class Launcher {
     Menu menu_;
     Ini ini_;
     Manifest manifest_;
-    std::vector<Step> script_;
+    std::optional<Script> script_;
     std::optional<Browser> browser_;
     SDL_Window *window_ = nullptr;
     SDL_Renderer *renderer_ = nullptr;

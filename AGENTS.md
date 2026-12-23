@@ -15,8 +15,8 @@ Read this before changing recomp-menu with an AI agent. What it is and what each
 ## Testing
 
 `cmake -S . -B build -G Ninja && ninja -C build && ctest --test-dir build --output-on-failure`. The tests draw on the CPU and
-compare with the pictures in `tests/*/golden`. After a change of the look on purpose, `python3 tests/update_golden.py build`,
-and look at each changed picture before committing it.
+compare with the pictures in `tests/*/golden`, and play the launcher without a display (`tests/try/launcher.cmake`). After a
+change of the look on purpose, `python3 tests/update_golden.py build`, and look at each changed picture before committing it.
 
 It has to build with clang 15 (no `#embed`, no `std::format`) and for Windows: the CI does both.
 

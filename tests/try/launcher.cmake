@@ -1,0 +1,26 @@
+# The launcher played without a display, by a script (host/script.h):
+#   cmake -DTRY=try_launcher -DMANIFEST=manifest.json -DOUT=FOLDER -DCASE=pad|mouse|setup -P launcher.cmake
+# pad: a gamepad opens the settings, goes back and plays. mouse: clicks turn Full screen on and play. setup: a wrong copy is
+# refused, the right one is set up, and then it plays (its set-up is a shell script: not on Windows).
+set(pad "10:PAD_dpdown,20:PAD_a,50:PAD_b,70:PAD_dpup,80:PAD_a,2000:QUIT")
+set(mouse "10:CLICK_101/323,40:CLICK_737/299,60:KEY_Escape,90:CLICK_200/235,2000:QUIT")
+set(setup "10:DROP_/wrong.bin,60:DROP_/right.bin,400:KEY_Return,600:KEY_Return,900:KEY_Return,1300:KEY_Return,2000:QUIT")
+file(REMOVE_RECURSE "${OUT}")
+file(MAKE_DIRECTORY "${OUT}")
+if(NOT CASE STREQUAL setup)
+  file(WRITE "${OUT}/ready" "")
+endif()
+set(ENV{SDL_VIDEO_DRIVER} offscreen)
+set(ENV{SDL_RENDER_DRIVER} software)
+set(ENV{RECOMP_MENU_SCRIPT} "${${CASE}}")
+execute_process(COMMAND "${TRY}" "${MANIFEST}" "${OUT}" OUTPUT_VARIABLE said ERROR_VARIABLE log)
+string(STRIP "${said}" said)
+if(NOT said STREQUAL play)
+  message(FATAL_ERROR "it was left with \"${said}\", not with \"play\"\n${log}")
+endif()
+if(CASE STREQUAL mouse)
+  file(READ "${OUT}/settings.ini" settings)
+  if(NOT settings MATCHES "fullscreen=1")
+    message(FATAL_ERROR "the click did not turn Full screen on:\n${settings}")
+  endif()
+endif()

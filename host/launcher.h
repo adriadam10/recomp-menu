@@ -6,8 +6,7 @@
 //     wrong-input <id> <why>        that is not the copy it needs: the player is told why and chooses again
 // Any other line is told to the player if it ends badly.
 //
-// For tests, RECOMP_MENU_SCRIPT="30:KEY_Down,40:SHOT_home.png,50:KEY_Return,60:DROP_/path/copy.3ds,90:QUIT": keys (SDL's names),
-// pictures of the window, files dropped on it and its end, each at a frame of the launcher.
+// For tests, RECOMP_MENU_SCRIPT plays it: script.h.
 #pragma once
 
 #include <functional>
