@@ -1,0 +1,266 @@
+// The menu without a window: its words, its files (recomplauncher.json, the settings) and its screens, driven through the
+// kit's input with a clock of our own; then each screen as a picture against golden/.
+// Usage: test_menu GOLDEN_DIR OUT_DIR   (UPDATE_GOLDEN=1 rewrites the pictures: tests/update_golden.py)
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <iterator>
+#include <string>
+
+#include "golden.h"
+#include "menu/ini.h"
+#include "menu/json.h"
+#include "menu/manifest.h"
+#include "menu/menu.h"
+#include "menu/settings_page.h"
+#include "menu/words.h"
+#include "raster.h"
+
+using namespace rmenu;
+using kit::Bit;
+using kit::Pad;
+
+static int g_fails = 0;
+#define CHECK(cond)                                                     \
+    do {                                                                \
+        if (!(cond)) {                                                  \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+            g_fails++;                                                  \
+        }                                                               \
+    } while (0)
+
+static std::string g_here, g_out;
+
+static std::string ReadFile(const std::string &path) {
+    std::ifstream f(path, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(f), {});
+}
+
+static void test_words() {
+    static const Phrase own[] = {{"Example {}", "Ejemplo {}", "Exemple {}", "Beispiel {}", "Esempio {}"}};
+    AddPhrases(own);
+    SetLang(LangFromCode("es_ES"));
+    CHECK(T("Settings") == "Ajustes" && T("not a phrase") == "not a phrase" && T("Example {}", "1.1") == "Ejemplo 1.1");
+    // every phrase has its five languages: one written with four would show the English of a short table as nothing
+    for (Lang l : {Lang::Es, Lang::Fr, Lang::De, Lang::It}) {
+        SetLang(l);
+        CHECK(T("Getting the game ready") != "Getting the game ready");
+        CHECK(!T("Nothing here that can be chosen").empty());
+    }
+    SetLang(Lang::Es);
+    std::tm t{};
+    t.tm_year = 126, t.tm_mon = 2, t.tm_mday = 1, t.tm_hour = 0, t.tm_min = 5, t.tm_isdst = -1;
+    const long long now = std::mktime(&t);
+    CHECK(When(now - 60, now) == "hoy, 0:04");
+    CHECK(When(now - 600, now) == "ayer, 23:55");
+    CHECK(When(now - 86400 * 2, now) == "27/02/2026, 0:05");
+    SetLang(LangFromCode("pt"));
+    CHECK(CurrentLang() == Lang::En);
+}
+
+static void test_files() {
+    Json j;
+    std::string error;
+    CHECK(ParseJson(R"({"a": [1, -2.5e1, true, null], "b": "\u00e9\n\ud83d\ude00"})", &j, &error));
+    CHECK(j["a"].items.size() == 4 && j["a"].items[1].Num() == -25 && j["b"].Str() == "é\n😀" && j["none"].type == Json::Null);
+    for (const char *bad : {"", "{", "{\"a\" 1}", "[1,]", "\"open", "[1] 2", "{\"a\": nope}"}) CHECK(!ParseJson(bad, &j, &error) && !error.empty());
+    CHECK(!ParseJson("{\n\"a\": ?}", &j, &error) || error.starts_with("line 2"));
+
+    Manifest m;
+    CHECK(LoadManifest(g_here + "/../manifest.json", &m, &error));
+    CHECK(m.inputs.size() == 1 && m.inputs[0].extensions.size() == 2 && m.settings.size() == 4);
+
+    const std::string path = g_out + "/settings.ini";
+    std::ofstream(path) << "# mine\r\nunknown = 7\nw=1280\nh=960\n";
+    Ini ini(path);
+    CHECK(ini.Get("unknown") == "7" && ini.Get("volume", "x") == "x");
+    int told = 0;
+    const auto page = [&] { return SettingsPage(m, ini, [&] { told++; }); };
+    Page p = page();
+    CHECK(p.rows.size() == 6);  // four settings and two groups
+    CHECK(p.rows[2].kind == Row::Kind::Toggle && p.rows[3].kind == Row::Kind::Choice && p.rows[3].at == 1);
+    CHECK(p.rows[5].kind == Row::Kind::Range && p.rows[5].number == 100);
+    p.rows[3].pick(0), p.rows[2].pick(1), p.rows[5].move(40);
+    CHECK(told == 3 && ReadFile(path) == "# mine\nunknown = 7\nw=640\nh=480\nfullscreen=1\nvolume=40\n");
+    CHECK(page().rows[3].at == 0);
+}
+
+// ---- the screens
+static Look ExampleLook() {
+    Look l;
+    l.title = "Example", l.subtitle = "Recompiled for PC", l.version = "example-recomp 1.1.0";
+    l.colours = {0xFF120C08, 0xFF2C1E14, 0xFF33261C, 0xFF4A3B2E, 0xFFF6EDE2, 0xFFBDAE9C, 0xFFDCA443, 0xFF2A1C13};
+    l.backdrop = [](kit::Ui &ui) { ui.Disc(ui.W() - 300, 640, 300, 0xFF35261A); };
+    l.mark = [](kit::Ui &ui, float x, float y, float size) { ui.RectFill(x, y, x + size, y + size, 0xFFDCA443, 24); };
+    return l;
+}
+
+struct Stage {
+    int w = 960, h = 540;
+    Menu *menu = nullptr;
+    kit::Ui ui;
+    kit::FontSet *fonts = nullptr;
+    std::vector<uint32_t> presses;  // a frame each, a second apart; then the one that is drawn
+    uint64_t now = 100000;
+};
+static void Setup(void *user) {
+    Stage &s = *static_cast<Stage *>(user);
+    kit::FontSpec f;
+    f.scale = kit::FitStage(static_cast<float>(s.w), static_cast<float>(s.h)).scale, f.atlas = ImGui::GetIO().Fonts;
+    s.ui.SetFonts(s.fonts = kit::BuildFonts(f));
+}
+static void Draw(void *user) {
+    Stage &s = *static_cast<Stage *>(user);
+    const auto frame = [&](ImDrawList *dl, uint32_t pressed) {
+        kit::Input in;
+        in.pad_present = true, in.pressed = in.held = pressed, in.now_ms = s.now += 1000;
+        s.ui.BeginFrame(dl, static_cast<float>(s.w), static_cast<float>(s.h), in);
+        s.menu->Draw(s.ui);
+        s.ui.EndFrame();
+    };
+    std::vector<uint32_t> presses;
+    presses.swap(s.presses);
+    if (!presses.empty()) presses.insert(presses.begin(), {0, 0});
+    for (size_t i = 0; i < presses.size(); i++)
+        for (const uint32_t p : {presses[i], 0u, 0u}) {
+            ImDrawList scratch(ImGui::GetDrawListSharedData());
+            scratch._ResetForNewFrame();
+            scratch.PushTextureID(ImGui::GetIO().Fonts->TexID);
+            scratch.PushClipRectFullScreen();
+            frame(&scratch, p);
+        }
+    frame(ImGui::GetBackgroundDrawList(), 0);
+}
+static uitest::Image Shoot(Menu &menu, std::vector<Pad> presses = {}, int w = 960, int h = 540) {
+    Stage s;
+    s.w = w, s.h = h, s.menu = &menu, s.ui.theme = MakeTheme(menu.look.colours);
+    for (const Pad p : presses) s.presses.push_back(Bit(p));
+    const uitest::Image img = uitest::render_frame(w, h, IM_COL32(120, 150, 190, 255), Draw, &s, Setup);
+    kit::FreeFonts(s.fonts);
+    return img;
+}
+
+struct Example {
+    Menu menu;
+    Manifest manifest;
+    Ini ini{g_out + "/example.ini"};
+    std::string did;
+    explicit Example(Menu::Mode mode) : menu(ExampleLook(), mode) {
+        std::string error;
+        LoadManifest(g_here + "/../manifest.json", &manifest, &error);
+        menu.pages = [this, mode](const std::string &id) {
+            Page p;
+            if (id == "settings") return SettingsPage(manifest, ini);
+            if (!id.empty()) {
+                p.title = id;
+                for (int i = 0; i < 30; i++) p.rows.push_back(Action("r" + std::to_string(i), "Row " + std::to_string(i), [this, i] { did += "r" + std::to_string(i); }));
+                return p;
+            }
+            p.title = T("Paused");
+            p.rows = {Action("play", T(mode == Menu::Mode::Home ? "Play" : "Resume"), [this] { did += "play "; }), Link("settings", T("Settings")),
+                      Link("long", T("Saves"), "today, 18:42"),
+                      Apart(Action("quit", T("Quit"), [this] { menu.Ask({T("Are you sure?"), "It ends.", T("Quit"), "", true, [this] { did += "quit "; }}); }))};
+            p.status = T("The game is ready"), p.status_dot = 0xFF3DD68C;
+            return p;
+        };
+        menu.on_back = [this] { did += "back "; };
+    }
+};
+
+static void test_screens() {
+    std::filesystem::remove(g_out + "/example.ini");
+    using P = std::vector<Pad>;
+    {
+        Example e(Menu::Mode::Home);
+        Shoot(e.menu, P{Pad::Accept});
+        CHECK(e.did == "play ");  // the big button has the focus from the start
+        e.did.clear();
+        Shoot(e.menu, P{Pad::Back});
+        CHECK(e.did == "back ");
+        e.did.clear();
+        Shoot(e.menu, P{Pad::Down, Pad::Accept, Pad::Down, Pad::Right});
+        CHECK(e.menu.Current() == "settings" && e.ini.Get("fullscreen") == "1");  // a switch, with the stick to the right
+        Shoot(e.menu, P{Pad::Right});
+        CHECK(e.ini.Get("language") == "5");  // a new Ui: the focus on the first row; right takes the next option
+        Shoot(e.menu, P{Pad::Accept, Pad::Up, Pad::Accept});
+        CHECK(e.ini.Get("language") == "1");  // and A, the list
+        Shoot(e.menu, P{Pad::Down, Pad::Down, Pad::Down, Pad::Left});
+        CHECK(e.ini.Get("volume") == "90");
+        Shoot(e.menu, P{Pad::Back});
+        CHECK(e.menu.AtHome());
+    }
+    {  // back on the page it came from, the focus is where it was
+        Example e(Menu::Mode::Paused);
+        Shoot(e.menu, P{Pad::Down, Pad::Down, Pad::Accept, Pad::Down, Pad::Back, Pad::Accept});
+        CHECK(e.menu.Current() == "long");
+        Shoot(e.menu, P(29, Pad::Down));
+        Shoot(e.menu, P{Pad::Accept});
+        CHECK(e.did == "r0");
+    }
+    {  // a question: Back is no, its button is yes
+        Example e(Menu::Mode::Paused);
+        const P quit{Pad::Down, Pad::Down, Pad::Down, Pad::Accept};
+        P no = quit, yes = quit;
+        no.push_back(Pad::Accept), yes.push_back(Pad::Up), yes.push_back(Pad::Accept);  // it starts on Cancel
+        Shoot(e.menu, no);
+        CHECK(e.did.empty() && e.menu.AtHome());
+        Shoot(e.menu, yes);
+        CHECK(e.did == "quit ");
+    }
+    {  // the set-up is not left by accident
+        Example e(Menu::Mode::Home);
+        int stopped = 0;
+        e.menu.on_stop = [&] { stopped++; };
+        e.menu.progress = Progress{"Getting ready", "", "", {"One"}, 0.2f};
+        Shoot(e.menu, P{Pad::Back, Pad::Back});
+        CHECK(stopped == 0);
+        Shoot(e.menu, P{Pad::Back, Pad::Up, Pad::Accept});
+        CHECK(stopped == 1);
+    }
+}
+
+static void test_pictures(const std::string &golden) {
+    std::filesystem::remove(g_out + "/example.ini");
+    uitest::GoldenOptions opt;
+    opt.tolerance = 8;
+    const auto check = [&](const std::string &name, const uitest::Image &img) {
+        if (!uitest::golden_check(golden, g_out, name, img, opt)) g_fails++;
+    };
+    using P = std::vector<Pad>;
+    SetLang(Lang::Es);
+    Example home(Menu::Mode::Home), paused(Menu::Mode::Paused);
+    check("home", Shoot(home.menu));
+    check("paused", Shoot(paused.menu));
+    check("paused_tall", Shoot(paused.menu, {}, 400, 480));  // two screens, one over the other
+    paused.menu.Open("settings");
+    check("settings_paused", Shoot(paused.menu));
+    paused.menu.Home();
+    check("question", Shoot(paused.menu, P{Pad::Down, Pad::Down, Pad::Down, Pad::Accept}));
+    home.menu.Open("settings");
+    check("settings", Shoot(home.menu));
+    check("choice", Shoot(home.menu, P{Pad::Accept}));
+    home.menu.Home();
+    home.menu.Open("long");
+    check("long", Shoot(home.menu, P(12, Pad::Down)));
+    home.menu.on_stop = [] {};
+    home.menu.progress = Progress{T("Getting the game ready"), T("A few minutes, only the first time. It is done on your PC, from your copy."),
+                                  T("You can leave it working"), {"Copiar los archivos del juego", "Traducir el código", "Compilar"}, 0.62f};
+    check("progress", Shoot(home.menu));
+}
+
+int main(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: %s GOLDEN_DIR OUT_DIR\n", argv[0]);
+        return 2;
+    }
+    g_here = argv[1], g_out = argv[2];
+    test_words();
+    test_files();
+    test_screens();
+    test_pictures(argv[1]);
+    std::printf(g_fails ? "FAILED %d checks\n" : "ok\n", g_fails);
+    return g_fails != 0;
+}

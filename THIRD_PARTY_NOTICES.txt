@@ -1,0 +1,16 @@
+recomp-menu is under the MIT licence (LICENSE). It carries, each under its own licence:
+
+  MKWMP (github.com/anarqz/mkwmp, commit 77bbef6)   MIT
+      The look and most of kit/ are ported from it. MKWMP itself is GPL-3.0-or-later; its sole author, anarqz, released
+      these parts under MIT in github.com/adriadam10/mkw-recomp, where they were taken from. Each file says what it took.
+  mkw-recomp (github.com/adriadam10/mkw-recomp)     MIT
+      Parts of host/ and kit/, by the same author as this repository.
+  Dear ImGui 1.91.9 (github.com/ocornut/imgui)      MIT                      third_party/imgui/LICENSE.txt
+      With stb_rectpack, stb_textedit and stb_truetype (MIT or public domain) in it.
+  Nunito (github.com/googlefonts/nunito)            SIL Open Font License 1.1   fonts/LICENSE-Nunito.txt
+  stb_image (github.com/nothings/stb)               MIT or public domain     tests/lib/stb_image.h, only in the tests
+
+SDL 3 (zlib licence) is not here: host/ links with the recomp's own.
+
+A program that links with recomp-menu carries all of the above but stb_image, and has to pass these notices on: LICENSE,
+third_party/imgui/LICENSE.txt and fonts/LICENSE-Nunito.txt.

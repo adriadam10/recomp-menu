@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "name": "Example Recompiled",
+  "inputs": [{ "id": "game", "label": "Your copy of Example (.bin)", "formats": [{ "type": "file", "extensions": ["bin", "iso"] }] }],
+  "settings": [
+    { "id": "language", "label": "Language", "help": "The game\u2019s texts and voices.",
+      "choices": [{ "label": "English", "set": { "language": "1" } }, { "label": "Español", "set": { "language": "5" } }],
+      "defaults": { "language": "1" } },
+    { "id": "fullscreen", "label": "Full screen", "group": "Picture",
+      "choices": [{ "label": "Off", "set": { "fullscreen": "0" } }, { "label": "On", "set": { "fullscreen": "1" } }],
+      "defaults": { "fullscreen": "0" } },
+    { "id": "size", "label": "Size", "group": "Picture",
+      "choices": [{ "label": "Small", "set": { "w": "640", "h": "480" } }, { "label": "Large", "set": { "w": "1280", "h": "960" } }],
+      "defaults": { "w": "640", "h": "480" } },
+    { "id": "volume", "label": "Volume", "group": "Sound", "slider": { "key": "volume", "min": 0, "max": 100, "step": 10 },
+      "defaults": { "volume": "100" } }
+  ]
+}

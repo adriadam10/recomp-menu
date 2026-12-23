@@ -1,0 +1,61 @@
+name: CI
+
+# Built and tested with the oldest compiler a recomp releases with (clang 15 on Ubuntu 22.04), and on Windows.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04
+    env:
+      CC: clang-15
+      CXX: clang++-15
+      SDL: 3.4.18
+    steps:
+      - run: |
+          apt-get update -qq
+          apt-get install -qq -y --no-install-recommends ca-certificates curl git cmake ninja-build clang-15 g++-12 > /dev/null
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        id: sdl
+        with:
+          path: sdl
+          key: sdl-${{ env.SDL }}
+      - name: SDL 3, without a display (Ubuntu 22.04 has none)
+        if: steps.sdl.outputs.cache-hit != 'true'
+        run: |
+          mkdir /tmp/sdl
+          curl -fsSL "https://github.com/libsdl-org/SDL/releases/download/release-$SDL/SDL3-$SDL.tar.gz" | tar xz --strip-components=1 -C /tmp/sdl
+          cmake -S /tmp/sdl -B /tmp/sdl/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/sdl" \
+            -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF -DSDL_UNIX_CONSOLE_BUILD=ON
+          ninja -C /tmp/sdl/build install
+      - run: cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="$PWD/sdl"
+      - run: ninja -C build
+      - run: ctest --test-dir build --output-on-failure
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          update: true
+          pacboy: clang:p cmake:p ninja:p sdl3:p
+      - run: cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++
+      - run: ninja -C build
+      - run: ctest --test-dir build --output-on-failure
