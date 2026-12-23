@@ -34,7 +34,12 @@ Page SettingsPage(const Manifest &manifest, Ini &ini, const std::function<void()
             for (const auto &[key, value] : s.choices[i].set) same = same && now(key) == value;
             if (same && at < 0) at = static_cast<int>(i);
         }
+        if (at < 0 && !s.choices.empty() && !s.choices[0].set.empty()) {  // written by hand, or by another version: shown as it is
+            at = static_cast<int>(labels.size());
+            labels.push_back(now(s.choices[0].set[0].first));
+        }
         const auto pick = [&ini, choices = s.choices, changed](int i) {
+            if (i < 0 || static_cast<size_t>(i) >= choices.size()) return;
             for (const auto &[key, value] : choices[static_cast<size_t>(i)].set) ini.Set(key, value);
             if (changed) changed();
         };

@@ -86,6 +86,12 @@ static void test_files() {
     p.rows[3].pick(0), p.rows[2].pick(1), p.rows[5].move(40);
     CHECK(told == 3 && ReadFile(path) == "# mine\nunknown = 7\nw=640\nh=480\nfullscreen=1\nvolume=40\n");
     CHECK(page().rows[3].at == 0);
+    // a value that is none of the options is shown as it is, and leaving it alone keeps it
+    ini.Set("w", "800");
+    p = page();
+    CHECK(p.rows[3].at == 2 && p.rows[3].options.back() == "800");
+    p.rows[3].pick(2);
+    CHECK(told == 3 && ini.Get("w") == "800");
 }
 
 // ---- the screens
