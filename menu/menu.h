@@ -69,7 +69,7 @@ Row Info(std::string id, std::string label, std::string value, std::string note 
 Row Toggle(std::string id, std::string label, bool on, std::function<void(int)> pick, std::string note = "");
 Row Choice(std::string id, std::string label, std::vector<std::string> options, int at, std::function<void(int)> pick, std::string note = "");
 Row Range(std::string id, std::string label, float number, float min, float max, float step, std::function<void(float)> move, std::string note = "");
-Row Section(std::string label);
+Row Section(std::string label);  // "": only a gap
 Row Apart(Row r);  // the same row with gap set
 
 struct Page {

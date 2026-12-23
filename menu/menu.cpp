@@ -181,7 +181,7 @@ void Menu::OneRow(Ui &ui, const Row &row, bool first, float x0, float *y, float 
     s.id = row.id, s.label = row.label, s.value = row.value, s.enabled = row.enabled, s.destructive = row.destructive, s.is_default = first;
     Reply r;
     switch (row.kind) {
-    case Row::Kind::Section: *y += ui.Section(row.label, x0, *y, x1); return;
+    case Row::Kind::Section: *y += row.label.empty() ? 40 : ui.Section(row.label, x0, *y, x1); return;
     case Row::Kind::Info:
         s.kind = kit::RowKind::Value, s.stop = !row.note.empty(), s.value_colour = ui.theme.pal.text_muted;
         r = ui.Row(s, x0, *y, x1);
