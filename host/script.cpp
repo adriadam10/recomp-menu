@@ -14,31 +14,36 @@ Script::Script() {
     }
 }
 
-Script::~Script() {
+VirtualPad::~VirtualPad() {
+    if (!SDL_WasInit(SDL_INIT_JOYSTICK)) return;  // (SDL has already gone, and the gamepad with it)
     if (stick_) SDL_CloseJoystick(stick_);
-    if (pad_) SDL_DetachVirtualJoystick(pad_);
+    if (id_) SDL_DetachVirtualJoystick(id_);
 }
 
-void Script::Press(const std::string &button) {
-    if (!pad_) {
+void VirtualPad::Press(const std::string &button) {
+    if (!id_) {
         SDL_VirtualJoystickDesc desc;
         SDL_INIT_INTERFACE(&desc);
         desc.type = SDL_JOYSTICK_TYPE_GAMEPAD, desc.naxes = SDL_GAMEPAD_AXIS_COUNT, desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
-        pad_ = SDL_AttachVirtualJoystick(&desc);
-        stick_ = pad_ ? SDL_OpenJoystick(pad_) : nullptr;
+        id_ = SDL_AttachVirtualJoystick(&desc);
+        stick_ = id_ ? SDL_OpenJoystick(id_) : nullptr;
         if (!stick_) SDL_Log("menu: no virtual gamepad: %s", SDL_GetError());
     }
     button_ = SDL_GetGamepadButtonFromString(button.c_str());
     if (!stick_ || button_ < 0) return;
     SDL_SetJoystickVirtualButton(stick_, button_, true);
-    release_ = frame_ + 3;  // (the first press comes with the gamepad itself, which takes a frame to be opened)
+    left_ = 3;  // (the first press comes with the gamepad itself, which takes a frame to be opened)
+}
+
+void VirtualPad::Frame() {
+    if (left_ > 0 && --left_ == 0) SDL_SetJoystickVirtualButton(stick_, button_, false);
 }
 
 std::vector<std::string> Script::Frame(SDL_Window *window) {
     std::vector<std::string> rest;
     if (steps_.empty()) return rest;
     frame_++;
-    if (release_ == frame_) SDL_SetJoystickVirtualButton(stick_, button_, false);
+    pad_.Frame();
     for (const Step &s : steps_) {
         if (s.frame != frame_) continue;
         SDL_Event e{};
@@ -63,7 +68,7 @@ std::vector<std::string> Script::Frame(SDL_Window *window) {
                 SDL_PushEvent(&e);
             }
         } else if (s.what.starts_with("PAD_")) {
-            Press(s.what.substr(4));
+            pad_.Press(s.what.substr(4));
         } else {
             rest.push_back(s.what);
         }

@@ -12,13 +12,26 @@
 
 namespace rmenu {
 
+// A gamepad that nobody holds: for a recomp's own tests of its pause menu too.
+class VirtualPad {
+  public:
+    VirtualPad() = default;
+    ~VirtualPad();
+    VirtualPad(const VirtualPad &) = delete;
+    VirtualPad &operator=(const VirtualPad &) = delete;
+
+    void Press(const std::string &button);  // for some frames
+    void Frame();                           // a frame has passed
+
+  private:
+    SDL_JoystickID id_ = 0;
+    SDL_Joystick *stick_ = nullptr;
+    int button_ = -1, left_ = 0;  // frames until it goes up
+};
+
 class Script {
   public:
     Script();
-    ~Script();
-    Script(const Script &) = delete;
-    Script &operator=(const Script &) = delete;
-
     std::vector<std::string> Frame(SDL_Window *window);  // a new frame: its input is sent, and the rest is given back
 
   private:
@@ -26,13 +39,9 @@ class Script {
         long frame;
         std::string what;
     };
-    void Press(const std::string &button);
-
     std::vector<Step> steps_;
-    long frame_ = 0, release_ = 0;  // the frame when the gamepad's button goes up
-    SDL_JoystickID pad_ = 0;
-    SDL_Joystick *stick_ = nullptr;
-    int button_ = -1;
+    long frame_ = 0;
+    VirtualPad pad_;
 };
 
 }  // namespace rmenu
