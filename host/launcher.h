@@ -48,6 +48,7 @@ struct App {
 
 enum class Leave { Play, Quit, Failed };  // Failed: there is no window (SDL_GetError)
 Leave Launch(App &app);
+bool OpenFolder(const std::string &folder);  // in the system's file manager
 
 // "Off"/"On", "Settings" and the labels of the manifest are translated with words.h: add the game's with AddPhrases.
 }  // namespace rmenu

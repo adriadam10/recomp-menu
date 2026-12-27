@@ -16,6 +16,7 @@
 #include "menu/manifest.h"
 #include "menu/menu.h"
 #include "menu/settings_page.h"
+#include "menu/mods.h"
 #include "menu/update_rows.h"
 #include "menu/words.h"
 #include "raster.h"
@@ -123,6 +124,40 @@ static void test_update_rows() {
     CHECK(UpdateRows(menu, s, act).at(0).label == "Instalar la 1.2.0");
 }
 
+static std::string ModFolder(std::vector<std::string> names) {
+    const std::string folder = g_out + "/mods";
+    std::filesystem::remove_all(folder);
+    std::filesystem::remove(g_out + "/mods.txt");
+    for (const std::string &name : names) std::filesystem::create_directories(folder + "/" + name);
+    return folder;
+}
+
+static void test_mods() {
+    const std::string folder = ModFolder({"b", "a", "c d", ".git"}), file = g_out + "/mods.txt";
+    std::ofstream(folder + "/readme.txt") << "not a mod";
+    const auto names = [](const std::vector<Mod> &mods) {
+        std::string all;
+        for (const Mod &m : mods) all += (m.on ? "+" : "-") + m.name + " ";
+        return all;
+    };
+    CHECK(names(ModList(folder, file, true).All()) == "+c d +b +a ");
+    ModList list(folder, file);
+    CHECK(names(list.All()) == "+a +b +c d " && !std::filesystem::exists(file));  // looking writes nothing
+    CHECK(list.Turn("b", false) && list.Raise("c d") && names(list.All()) == "+a +c d -b ");
+    CHECK(list.Raise("a") && names(list.All()) == "+a +c d -b ");  // the first stays
+    CHECK(list.Paths().size() == 2 && std::filesystem::path(list.Paths()[1]) == std::filesystem::path(folder + "/c d"));
+    CHECK(names(ModList(folder, file, true).All()) == "+a +c d -b ");  // kept, whatever the first order was
+    // one that goes and comes back keeps its place, and while it is not there it is not in the way
+    std::filesystem::remove(folder + "/a");
+    std::filesystem::create_directories(folder + "/0 new");
+    ModList again(folder, file);
+    CHECK(names(again.All()) == "+c d -b +0 new " && again.Raise("b") && names(again.All()) == "-b +c d +0 new ");
+    std::filesystem::create_directories(folder + "/a");
+    CHECK(names(ModList(folder, file).All()) == "+a -b +c d +0 new ");
+    CHECK(!list.Turn("nothing", true) && !ModList(folder, g_out + "/no/such/mods.txt").Turn("a", false));
+    CHECK(ModList(g_out + "/none", g_out + "/none.txt").All().empty());
+}
+
 // ---- the screens
 static Look ExampleLook() {
     Look l;
@@ -184,12 +219,14 @@ struct Example {
     Ini ini{g_out + "/example.ini"};
     std::string did;
     UpdateState update;
+    std::unique_ptr<ModList> mods;
     explicit Example(Menu::Mode mode) : menu(ExampleLook(), mode) {
         std::string error;
         LoadManifest(g_here + "/../manifest.json", &manifest, &error);
         menu.pages = [this, mode](const std::string &id) {
             Page p;
             if (id == "settings") return SettingsPage(manifest, ini);
+            if (IsModsPage(id)) return ModsPage(id, *mods, menu, {"A folder for each mod.", {}, [] {}});
             if (!id.empty()) {
                 p.title = id;
                 for (int i = 0; i < 30; i++) p.rows.push_back(Action("r" + std::to_string(i), "Row " + std::to_string(i), [this, i] { did += "r" + std::to_string(i); }));
@@ -236,6 +273,16 @@ static void test_screens() {
         Shoot(e.menu, P(29, Pad::Down));
         Shoot(e.menu, P{Pad::Accept});
         CHECK(e.did == "r0");
+    }
+    {  // the player's mods: the switch, and a mod raised twice, the focus going with it
+        Example e(Menu::Mode::Home);
+        e.mods = std::make_unique<ModList>(ModFolder({"a", "b", "c"}), g_out + "/mods.txt");
+        e.menu.Open("mods");
+        Shoot(e.menu, P{Pad::Down, Pad::Accept});
+        CHECK(!e.mods->All()[1].on);
+        e.menu.Open("mods:order");
+        Shoot(e.menu, P{Pad::Down, Pad::Down, Pad::Accept, Pad::Accept});
+        CHECK(e.mods->All()[0].name == "c" && e.mods->All()[2].name == "b");
     }
     {  // a question: Back is no, its button is yes
         Example e(Menu::Mode::Paused);
@@ -287,6 +334,14 @@ static void test_pictures(const std::string &golden) {
                                   T("You can leave it working"), {"Copiar los archivos del juego", "Traducir el código", "Compilar"}, 0.62f};
     check("progress", Shoot(home.menu));
 
+    Example mods(Menu::Mode::Home);
+    mods.mods = std::make_unique<ModList>(ModFolder({"Better faces", "Spanish voices", "Wide screens"}), g_out + "/mods.txt");
+    mods.mods->Turn("Wide screens", false);
+    mods.menu.Open("mods");
+    check("mods", Shoot(mods.menu));
+    mods.menu.Open("mods:order");
+    check("mods_order", Shoot(mods.menu, P{Pad::Down}));
+
     using Step = UpdateState::Step;
     Example news(Menu::Mode::Home);
     news.update = {Step::Available, "1.2.0", 0, "", false};
@@ -310,6 +365,7 @@ int main(int argc, char **argv) {
     test_words();
     test_files();
     test_update_rows();
+    test_mods();
     test_screens();
     test_pictures(argv[1]);
     std::printf(g_fails ? "FAILED %d checks\n" : "ok\n", g_fails);

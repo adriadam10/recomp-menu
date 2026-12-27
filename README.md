@@ -12,6 +12,7 @@ write its own: a home with a big Play, a short list of text, and the same look o
 - **Settings from the recomp's `recomplauncher.json`**, the file that already describes them to
   [RecompLauncher](https://recomplauncher.com): each one is written once.
 - **A newer version**, offered under Play and in the pause menu, with [recomp-update](https://github.com/adriadam10/recomp-update).
+- **The player's mods**: which are on and in what order, the same for every console ([menu/mods.h](menu/mods.h)).
 - **Controller, keyboard, mouse and touch**, with the buttons drawn as on the player's controller.
 - **English, Spanish, French, German and Italian.** A recomp adds the words of its game.
 - C++20, Dear ImGui as the drawing layer only, and SDL 3 for the launcher's window. Linux and Windows.

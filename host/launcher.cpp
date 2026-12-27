@@ -230,9 +230,7 @@ class Launcher {
         return app_.page ? app_.page(id, menu_) : Page();
     }
     void Open(const std::string &folder) {
-        std::string url = folder;
-        std::replace(url.begin(), url.end(), '\\', '/');
-        if (!SDL_OpenURL(("file://" + std::string(url.starts_with("/") ? "" : "/") + url).c_str())) menu_.Say(folder);
+        if (!OpenFolder(folder)) menu_.Say(folder);
     }
 
     App &app_;
@@ -253,6 +251,12 @@ class Launcher {
 };
 
 }  // namespace
+
+bool OpenFolder(const std::string &folder) {
+    std::string url = folder;
+    std::replace(url.begin(), url.end(), '\\', '/');
+    return SDL_OpenURL(("file://" + std::string(url.starts_with("/") ? "" : "/") + url).c_str());
+}
 
 Leave Launch(App &app) {
     Launcher launcher(app);
