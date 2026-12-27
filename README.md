@@ -11,11 +11,12 @@ write its own: a home with a big Play, a short list of text, and the same look o
 - **First set-up without a terminal**: the player chooses or drops their own copy of the game and sees the progress.
 - **Settings from the recomp's `recomplauncher.json`**, the file that already describes them to
   [RecompLauncher](https://recomplauncher.com): each one is written once.
+- **A newer version**, offered under Play and in the pause menu, with [recomp-update](https://github.com/adriadam10/recomp-update).
 - **Controller, keyboard, mouse and touch**, with the buttons drawn as on the player's controller.
 - **English, Spanish, French, German and Italian.** A recomp adds the words of its game.
 - C++20, Dear ImGui as the drawing layer only, and SDL 3 for the launcher's window. Linux and Windows.
 
-It carries nothing of any game and opens no connection.
+It carries nothing of any game and opens no connection by itself.
 
 ## Using it
 
@@ -40,6 +41,10 @@ if (rmenu::Launch(app) != rmenu::Leave::Play) return 0;
 
 The set-up is any program that prints `progress <0-1> <text>` and, for a copy that is not the right one,
 `wrong-input <id> <why>`: what RecompLauncher already reads from it.
+
+A newer version is found, downloaded and put in place by the `recomp-update` program in the package: `rmenu::Updater`
+([host/updater.h](host/updater.h)) runs it, and `rmenu::UpdateRows` ([menu/update_rows.h](menu/update_rows.h)) shows it, given as
+`app.news`.
 
 The pause menu is an `rmenu::Menu` that the recomp draws each frame with its own renderer: it gives a function that builds each
 page and passes the input ([menu/menu.h](menu/menu.h)). `-DRECOMP_MENU_HOST=OFF` leaves SDL out.

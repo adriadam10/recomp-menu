@@ -16,6 +16,7 @@
 #include "menu/manifest.h"
 #include "menu/menu.h"
 #include "menu/settings_page.h"
+#include "menu/update_rows.h"
 #include "menu/words.h"
 #include "raster.h"
 
@@ -92,6 +93,34 @@ static void test_files() {
     CHECK(p.rows[3].at == 2 && p.rows[3].options.back() == "800");
     p.rows[3].pick(2);
     CHECK(told == 3 && ini.Get("w") == "800");
+}
+
+static void test_update_rows() {
+    SetLang(Lang::Es);
+    Menu menu(Look{}, Menu::Mode::Home);
+    using Step = UpdateState::Step;
+    int downloads = 0, pages = 0;
+    const UpdateActions act{[&] { downloads++; }, [] {}, [&] { pages++; }, ""};
+    UpdateState s;
+    CHECK(UpdateRows(menu, s, act).empty());
+    s.step = Step::Available, s.version = "1.2.0";
+    Row row = UpdateRows(menu, s, act).at(0);
+    CHECK(row.label == "Ha salido la 1.2.0: descárgala de GitHub" && row.news && !row.note.empty());
+    row.act();
+    CHECK(pages == 1);
+    s.installable = true;
+    row = UpdateRows(menu, s, act).at(0);
+    CHECK(row.label == "Actualizar a la 1.2.0" && row.note.empty());
+    row.act();
+    CHECK(downloads == 1);
+    s.step = Step::Downloading, s.done = 0.429f;
+    CHECK(UpdateRows(menu, s, act).at(0).label == "Descargando la 1.2.0: 42 %");
+    s.done = 1;
+    CHECK(UpdateRows(menu, s, act).at(0).label == "Descargando la 1.2.0: Descomprimiendo");
+    s.step = Step::Failed, s.error = "why";
+    CHECK(UpdateRows(menu, s, act).at(0).note == "No ha funcionado: why");
+    s.step = Step::Ready;
+    CHECK(UpdateRows(menu, s, act).at(0).label == "Instalar la 1.2.0");
 }
 
 // ---- the screens
@@ -265,6 +294,7 @@ int main(int argc, char **argv) {
     g_here = argv[1], g_out = argv[2];
     test_words();
     test_files();
+    test_update_rows();
     test_screens();
     test_pictures(argv[1]);
     std::printf(g_fails ? "FAILED %d checks\n" : "ok\n", g_fails);

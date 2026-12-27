@@ -7,7 +7,8 @@ Read this before changing recomp-menu with an AI agent. What it is and what each
 - **Nothing of a game.** No names, pictures, texts or settings of any one game: a recomp gives them (`rmenu::Look`, its
   `recomplauncher.json`, `AddPhrases`). If only one recomp needs something, it goes in that recomp.
 - **`kit/` and `menu/` are pure**: no SDL, no Vulkan, no windows. `host/` is the only part that knows SDL.
-- **No internet.** Nothing here opens a connection.
+- **No internet.** Nothing here opens a connection. `host/updater.h` runs the `recomp-update` program that a recomp brings, and
+  only when the recomp asks.
 - **Licences.** Name the project, its licence and the commit of any code taken from it, in the file and in
   [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). Only what MIT allows; from projects without a licence, ideas only.
 - **Recomps pin a commit of this repository.** A change that makes them edit their code says so in its commit (`feat!:`).
