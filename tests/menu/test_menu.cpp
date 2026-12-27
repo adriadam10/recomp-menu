@@ -105,7 +105,7 @@ static void test_update_rows() {
     CHECK(UpdateRows(menu, s, act).empty());
     s.step = Step::Available, s.version = "1.2.0";
     Row row = UpdateRows(menu, s, act).at(0);
-    CHECK(row.label == "Ha salido la 1.2.0: descárgala de GitHub" && row.news && !row.note.empty());
+    CHECK(row.label == "Ha salido la 1.2.0" && row.value == "GitHub" && row.news && !row.note.empty());
     row.act();
     CHECK(pages == 1);
     s.installable = true;
@@ -183,6 +183,7 @@ struct Example {
     Manifest manifest;
     Ini ini{g_out + "/example.ini"};
     std::string did;
+    UpdateState update;
     explicit Example(Menu::Mode mode) : menu(ExampleLook(), mode) {
         std::string error;
         LoadManifest(g_here + "/../manifest.json", &manifest, &error);
@@ -198,6 +199,7 @@ struct Example {
             p.rows = {Action("play", T(mode == Menu::Mode::Home ? "Play" : "Resume"), [this] { did += "play "; }), Link("settings", T("Settings")),
                       Link("long", T("Saves"), "today, 18:42"),
                       Apart(Action("quit", T("Quit"), [this] { menu.Ask({T("Are you sure?"), "It ends.", T("Quit"), "", true, [this] { did += "quit "; }}); }))};
+            for (Row &row : UpdateRows(menu, update, {[] {}, [] {}, [] {}, ""})) p.rows.insert(p.rows.begin() + 1, std::move(row));
             p.status = T("The game is ready"), p.status_dot = 0xFF3DD68C;
             return p;
         };
@@ -284,6 +286,19 @@ static void test_pictures(const std::string &golden) {
     home.menu.progress = Progress{T("Getting the game ready"), T("A few minutes, only the first time. It is done on your PC, from your copy."),
                                   T("You can leave it working"), {"Copiar los archivos del juego", "Traducir el código", "Compilar"}, 0.62f};
     check("progress", Shoot(home.menu));
+
+    using Step = UpdateState::Step;
+    Example news(Menu::Mode::Home);
+    news.update = {Step::Available, "1.2.0", 0, "", false};
+    check("update_page", Shoot(news.menu, P{Pad::Down}));  // (its folder cannot be written to)
+    news.update.installable = true;
+    check("update_available", Shoot(news.menu));
+    news.update.step = Step::Downloading, news.update.done = 0.42f;
+    check("update_downloading", Shoot(news.menu, P{Pad::Down}));
+    news.update.step = Step::Failed, news.update.error = "the download has another SHA-256";
+    check("update_failed", Shoot(news.menu, P{Pad::Down}));
+    news.update.step = Step::Ready;
+    check("update_question", Shoot(news.menu, P{Pad::Down, Pad::Accept}));
 }
 
 int main(int argc, char **argv) {

@@ -22,11 +22,12 @@ std::vector<Row> UpdateRows(Menu &menu, const UpdateState &state, const UpdateAc
         break;
     }
     default:
-        if (state.installable)
+        if (state.installable) {
             row = Action("update", T("Update to {}", state.version), actions.download, state.step == Step::Failed ? T("It did not work: {}", state.error) : "");
-        else
-            row = Action("update", T("{} is out: get it from GitHub", state.version), actions.open_page,
-                         T("This folder cannot be written to, so it cannot update itself."));
+        } else {
+            row = Action("update", T("{} is out", state.version), actions.open_page, T("This folder cannot be written to, so it cannot update itself."));
+            row.value = "GitHub";  // where it is taken from
+        }
     }
     row.news = true;
     return {row};
